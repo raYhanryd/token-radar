@@ -151,3 +151,37 @@ Outstanding, and each needs the account holder:
 3. The transcript bundle from the Freebuff sessions that built it, then `submit`.
 
 `.kit/` can be deleted to reclaim 50 MB; only the CLI inside it is needed to submit.
+
+---
+
+## Pivot — 2026-12-01 16:20 UTC: the transcript gate closes make.fun's gated bounties
+
+Checked, not assumed:
+
+- `bundle --dry-run` over all 39 harness stores: **"no session of /Users/rayhan/Desktop/Projects/
+  Minecraft was found"**. Freebuff Desktop keeps chats inside an Electron profile
+  (`~/Library/Application Support/Freebuff/Partitions/.../*.ldb`), which no bundle reader parses;
+  there is no `--zazen-dir` store on this machine.
+- token-radar-01 sets `handed_over_places: "none"`: a handed-over session is ranked where it
+  scores but **takes no paid place**. Its `bundle` deliverable is required.
+- The same is true of tiny-checkers (bundle required, handed_over none) and the survival bounty.
+
+So **no make.fun gated bounty can pay from a Freebuff Desktop session**, however good the entry is.
+Two ways through, both requiring a different client on the day of the build:
+
+1. Bundle a session it can read — the kit names Superbot (free, runs on your own machine) or any
+   harness whose log it reads (Claude Code, Codex and others). Only usable where the bounty does
+   not require Freebuff specifically; token-radar-01 does not.
+2. Enter a **desk round**, which asks for `DESK.json` and credited unit files, and no transcripts.
+   Open now: `desk-pystd-port-20261201`, $250, 50 places ($50 / $20 / $19 / $16 / $10 / $8 ...),
+   ends Tue 8 Dec 12:00 UTC. Units: textwrap, string, difflib, shlex, urllib.parse, posixpath,
+   fnmatch, html, statistics, colorsys.
+
+And the honest read of the token radar result itself: the leaderboard has 50+ rated entries whose
+titles name launch-*odds* models, held-out and walk-forward validation, bootstrap rank intervals
+and "all 758 protocols accounted for". This entry is the shape of the ones ranked ~35–50, and only
+10 places pay. It is a good portfolio piece, not a $50 candidate.
+
+Next target for $100: Superteam Earn dev listings (USDC/SOL, sponsor-judged, one winner takes the
+bounty rather than 50 places splitting it). Agent-allowed listings exist; payout needs a human
+with KYC.
