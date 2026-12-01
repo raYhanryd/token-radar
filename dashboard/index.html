@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Token Radar — launch odds x value for every protocol with no token</title>
+<title>Token Radar — a likeness score × value for every protocol with no token</title>
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
@@ -14,8 +14,9 @@
     <p class="eyebrow"><span class="dot" aria-hidden="true"></span>make.fun &middot; token-radar-01 &middot; snapshot <span id="asof">&mdash;</span></p>
     <div class="title-row">
       <h1>Token&nbsp;Radar</h1>
-      <p class="deck">Every protocol in the snapshot that records <em>no token</em>, ranked by the expected value of farming it: the odds a launch happens, times what that token would be worth. The odds are fitted and held out, not asserted.</p>
+      <p class="deck">Every protocol in the snapshot that records <em>no token</em>, ranked by the expected value of farming it: a fitted likeness score, times what that token would be worth. The score is not a launch probability.</p>
     </div>
+    <p class="caveat"><b>The odds are a likeness score, not a launch probability.</b> The number is the fitted chance that a protocol’s record is the kind that carries a token — how closely this record resembles the records that already have one. It is not the chance that this protocol launches, and it does not say when.</p>
     <dl class="stats" id="stats"></dl>
   </div>
 </header>
@@ -46,7 +47,7 @@
         <span>Sort by</span>
         <select id="sort">
           <option value="rank">Expected value (rank)</option>
-          <option value="odds">Launch odds</option>
+          <option value="odds">Likeness score</option>
           <option value="value">Value if it launches</option>
           <option value="tvl">TVL</option>
           <option value="growth">7-day growth</option>
@@ -63,7 +64,7 @@
     <p class="result-line" id="resultline" aria-live="polite"></p>
 
     <table class="board" id="board">
-      <caption class="vh">Protocols whose record carries no token, ranked by expected value: the fitted odds of a launch times the value if it launches. Select a row for its detail view and farm plan.</caption>
+      <caption class="vh">Protocols whose record carries no token, ranked by expected value: the fitted likeness score times the value if it launches. Select a row for its detail view and farm plan.</caption>
       <thead>
         <tr>
           <th scope="col" class="num">#</th>
@@ -72,7 +73,7 @@
           <th scope="col" class="num">TVL</th>
           <th scope="col" class="num">7d</th>
           <th scope="col" class="num">No token for</th>
-          <th scope="col" class="num">Launch odds</th>
+          <th scope="col" class="num">Likeness score</th>
           <th scope="col" class="num">Expected value</th>
         </tr>
       </thead>
@@ -83,7 +84,7 @@
   <section id="pane-live" class="pane" hidden>
     <div class="notice">
       <h2>These protocols record a token that already trades</h2>
-      <p>They are shown here with the market's own numbers and are <strong>never</strong> ranked beside a protocol that has no token: a launch that already happened is not a launch to farm. They are also the odds model's training data &mdash; the 244 protocols on this side of the line are how the six features learn what a launched protocol looks like. The multiple column is their own market cap over their own TVL, the same ratio the value model learns from.</p>
+      <p>They are shown here with the market's own numbers and are <strong>never</strong> ranked beside a protocol that has no token: a launch that already happened is not a launch to farm. They are also the likeness model's training data &mdash; the <span id="posn">&mdash;</span> protocols on this side of the line are how the features learn what a launched protocol looks like. The multiple column is their own market cap over their own TVL, the same ratio the value model learns from.</p>
     </div>
     <table class="board">
       <caption class="vh">Protocols whose token already trades.</caption>
@@ -106,12 +107,12 @@
       <h2>Two numbers, one rank</h2>
       <p class="lede">A launch has two parts and this board prices them apart instead of folding them into one hand-tuned multiplier. First: will a token exist at all? Second: what would it be worth? The rank is the product, so a giant protocol that will probably never launch and a tiny one that certainly will both lose to a large one that probably will.</p>
       <ol class="formula">
-        <li><b>Launch odds &mdash; fitted, not asserted</b><span>A logistic regression on six fields the snapshot already carries, fitted by penalised Newton&ndash;Raphson on the protocols whose token already trades (the label) against the ones with no token. The coefficients below are this run's, and nothing about a protocol's name enters the fit.</span></li>
-        <li><b>Value if it launches &mdash; read off launched peers</b><span>TVL &times; the median market-cap-to-TVL multiple of the launched protocols in the same category (winsorised to 0.01&ndash;5&times; and used only where at least three peers exist, else the snapshot-wide median), adjusted a quarter of the way for the protocol's own seven-day TVL change and 2&nbsp;% per extra chain.</span></li>
-        <li><b>Expected value &mdash; the rank</b><span><code>E = odds x value-if-launched</code>. It is the number a farmer should act on: what the position is worth on average across the launches and non-launches the model expects. Every factor travels with the row, so the detail view shows the whole arithmetic.</span></li>
+        <li><b>Likeness score &mdash; fitted, not asserted</b><span>A logistic regression on fields the snapshot already carries, fitted by penalised Newton&ndash;Raphson on the protocols whose token already trades (the label) against the ones with no token. The coefficients below are this run's, and nothing about a protocol's name enters the fit. It is a likeness score, not a launch probability: the label is <em>a token is on record</em>, not <em>a token appeared on a date</em>.</span></li>
+        <li><b>Value if it launches &mdash; read off launched peers</b><span>TVL &times; the median market-cap-to-TVL multiple of the launched protocols in the same category (winsorised to <span id="ratio">&mdash;</span> and used only where at least <span id="peern">&mdash;</span> peers exist, else the snapshot-wide median), adjusted <span id="gwp">&mdash;</span> of the way for the protocol's own seven-day TVL change and <span id="chainbp">&mdash;</span> per extra chain.</span></li>
+        <li><b>Expected value &mdash; the rank</b><span><code>E = likeness score x value-if-launched</code>. It is the number a farmer should act on: what the position is worth on average across the launches and non-launches the model expects. Every factor travels with the row, so the detail view shows the whole arithmetic.</span></li>
       </ol>
 
-      <h3>The six features and what they earned</h3>
+      <h3>The features and what they earned</h3>
       <p class="lede">Standardised slopes from the fit on all <span id="fitn">&mdash;</span> candidate protocols. A positive slope raises the odds; the size of the bar is the size of the effect on the log-odds.</p>
       <table class="board compact" id="coefs">
         <caption class="vh">The odds model's coefficients, with the sign and size of each effect.</caption>
@@ -147,7 +148,7 @@
 
       <h3>What this model cannot know</h3>
       <p class="lede">The snapshot records the day DefiLlama began tracking a protocol, not the day its token launched. So the natural model here &mdash; a hazard rate over time to launch &mdash; is not identifiable from these bytes: for a protocol that already has a token the event time is unobserved, and only its upper bound survives. What is identifiable is the cross-section, and that is all this is: a discriminant fitted to <em>has a token recorded</em>, not a survival model.</p>
-      <p class="lede">Two consequences, stated rather than buried. The odds are a <strong>likeness score</strong>: for a protocol that records no token, a high number means its record is the kind that usually ends in a launch, which is what makes it early &mdash; it is not a promise, and it is not a date. And out of time the model is weaker than size alone, which the second fold shows rather than hides.</p>
+      <p class="lede">Two consequences, stated rather than buried. The odds printed beside every row are a <strong>likeness score, not a launch probability</strong>: for a protocol that records no token, a high number means its record is the kind that usually ends in a launch, which is what makes it early &mdash; it is not a promise, and it is not a date. And out of time the model is weaker than size alone, which the second fold shows rather than hides.</p>
 
       <h3>Peer multiples in this snapshot</h3>
       <table class="board compact" id="multiples">

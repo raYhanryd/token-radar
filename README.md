@@ -5,8 +5,9 @@
 [![reward](https://make.fun/badge/token-radar-01/raYhanryd/token-radar/reward.svg)](https://make.fun/bounty/token-radar-01?utm_source=github&utm_medium=readme&utm_campaign=token-radar-01)
 
 A launch radar for protocols that record no token. It reads a sealed snapshot of every protocol
-DefiLlama tracks, prices two separate things for each one — **the odds a token appears at all**, and
-**what that token would be worth** — ranks by their product, and shows the farm plan for every row.
+DefiLlama tracks, prices two separate things for each one — a **fitted likeness score** (how much the
+record resembles the protocols that carry a token; not a launch probability), and **what that token
+would be worth** — ranks by their product, and shows the farm plan for every row.
 
 ## Run it
 
@@ -35,22 +36,26 @@ Node 22.18 or later, no dependencies, no network. Two runs write the same bytes.
 Two numbers, one rank. A launch has two parts, and blending them into one hand-tuned multiplier
 hides which one is doing the work.
 
-**Launch odds** are fitted, not asserted. A logistic regression on six fields the snapshot already
-carries — log TVL, seven-day TVL change, days listed with no token, chain breadth, TVL per chain, and
-the category's own token rate — fitted by L2-penalised Newton–Raphson on the protocols whose token
-already trades (the label) against the ones with no token. No protocol name is special-cased.
+**The likelihood score** is fitted, not asserted. A logistic regression on six fields the snapshot
+already carries — log TVL, seven-day TVL change, days listed with no token, chain breadth, TVL per
+chain, and the category's own token rate — fitted by L2-penalised Newton–Raphson on the protocols
+whose token already trades (the label) against the ones with no token. No protocol name is
+special-cased. It is a likeness score, not a launch probability: the label is *a token is on record*,
+not *a token appeared on a date*, so the page and the drawer say exactly that.
 
 **Value if it launches** is read off the snapshot's own launched peers: TVL times the median
 market-cap-to-TVL multiple of the launched protocols in the same category, winsorised to 0.01–5× and
 used only where at least three peers exist, then adjusted a quarter of the way for seven-day growth
 and 2% per extra chain.
 
-**The rank** is `odds × value-if-launched`, the expected value of farming the protocol. Every factor
+**The rank** is `likeness score × value-if-launched`, the expected value of farming the protocol. Every factor
 travels with the row, so the detail view shows the whole arithmetic and what moved that row's odds.
 
 ### Held-out validation
 
-Both folds are drawn without a random number, so two runs measure the same rows.
+Both folds are drawn without a random number, so two runs measure the same rows. The figures below
+are the 2026-11-14 snapshot's; the run rewrites them from its own validation data into
+`out/dashboard/model.md`, and that file is the authority if a snapshot moves them.
 
 | Fold | Fitted on | Scored on | AUC | AUC by TVL alone | Brier | Top decile |
 |---|---|---|---|---|---|---|

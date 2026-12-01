@@ -87,6 +87,15 @@ h1::after { content: ""; display: block; height: 3px; width: 52px; margin-top: 1
 }
 .deck em { color: var(--text); font-style: normal; border-bottom: 1px solid var(--mint-dim); }
 
+/* The one claim this entry refuses to let a reader misread: the score is a likeness, not a forecast. */
+.caveat {
+  margin: 14px 0 0; max-width: 780px;
+  padding: 9px 14px; border-left: 3px solid var(--amber); border-radius: 0 7px 7px 0;
+  background: rgba(246, 179, 74, .06); border-right: 1px solid var(--line); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line);
+  color: var(--muted); font-size: 13px; line-height: 1.5;
+}
+.caveat b { color: var(--amber); font-weight: 600; }
+
 /* ---------- stats ---------- */
 
 .stats {

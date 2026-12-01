@@ -32,7 +32,7 @@
     return { text: sign + v.toFixed(1) + '%', cls: cls };
   };
 
-  // an odds in [0,1] as a percentage: one decimal below 10%, whole numbers above it.
+  // a likeness score in [0,1] as a percentage: one decimal below 10%, whole numbers above it.
   var odds = function (p) {
     if (p === null || p === undefined) return '—';
     var v = p * 100;
@@ -74,7 +74,7 @@
 
   var stats = [
     { k: 'Protocols with no token', v: String(D.board_size), s: D.early_size + ' below the house floor' },
-    { k: 'Expected value on the board', v: usd(D.total_implied_usd), s: 'odds x value, summed over every row' },
+    { k: 'Expected value on the board', v: usd(D.total_implied_usd), s: 'likeness score x value, summed over every row' },
     { k: 'Held-out AUC', v: cv ? cv.auc.toFixed(2) : '—', s: cv ? 'vs ' + cv.auc_tvl_only.toFixed(2) + ' ranking by TVL alone' : 'no fold' },
     { k: 'Already trading', v: String(D.live_size), s: 'kept apart, and the odds model’s training data' }
   ];
@@ -170,6 +170,14 @@
 
   $('fitn').textContent = V.fitted_on + ' (' + V.positives + ' with a token, ' + (V.fitted_on - V.positives) + ' without)';
 
+  // The figures the page states in prose are the run's, not typed into the HTML: the count of launched
+  // protocols and the model's own constants, so a snapshot or a knob cannot leave the text stale.
+  $('posn').textContent = String(V.positives);
+  $('peern').textContent = String(D.model.peer_min_sample);
+  $('ratio').textContent = D.model.ratio_floor + '–' + D.model.ratio_ceiling + '×';
+  $('gwp').textContent = Math.round(D.model.growth_weight * 100) + ' %';
+  $('chainbp').textContent = Math.round(D.model.chain_bonus * 100) + ' %';
+
   var maxBeta = Math.max.apply(null, V.coefficients.map(function (c) { return Math.abs(c.beta); }));
   $('coefs').querySelector('tbody').innerHTML = V.coefficients.map(function (c) {
     var pos = c.beta >= 0;
@@ -261,9 +269,9 @@
       '<p class="d-kicker">' + esc(kicked) + '</p>' +
       '<h2 class="d-name" id="drawer-name">' + esc(r.name) + '</h2>' +
       '<p class="d-slug">' + esc(r.slug) + ' · ' + esc(r.category || 'Uncategorised') + '</p>' +
-      '<div class="d-value"><strong>' + usd(r.implied_value_usd) + '</strong><span>expected value: the odds of a launch, times what the token would be worth</span></div>' +
+      '<div class="d-value"><strong>' + usd(r.implied_value_usd) + '</strong><span>expected value: the likeness score, times what the token would be worth</span></div>' +
       '<div class="d-meta">' +
-        '<div><b>Launch odds</b>' + odds(r.launch_odds) + '</div>' +
+        '<div><b>Likeness score</b>' + odds(r.launch_odds) + '</div>' +
         '<div><b>Value if it launches</b>' + usd(r.value_if_launched_usd) + '</div>' +
         '<div><b>TVL</b>' + usd(r.tvl_usd) + ' <span class="' + g.cls + '">' + g.text + ' 7d</span></div>' +
         '<div><b>With no token for</b>' + age(r.age_days) + (r.listed_at ? ' (since ' + esc(r.listed_at) + ')' : '') + '</div>' +
@@ -276,11 +284,11 @@
         '<div><span>Growth adjust</span><span>' + r.growth_multiplier.toFixed(3) + '</span></div>' +
         '<div><span>Breadth adjust</span><span>' + r.chain_multiplier.toFixed(3) + '</span></div>' +
         '<div><span>Value if it launches</span><span>' + usd(r.value_if_launched_usd) + '</span></div>' +
-        '<div><span>Launch odds</span><span>' + odds(r.launch_odds) + ' (' + signed(r.logit) + ' logit)</span></div>' +
+        '<div><span>Likeness score</span><span>' + odds(r.launch_odds) + ' (' + signed(r.logit) + ' logit)</span></div>' +
         '<div><span>Expected value</span><span>' + usd(r.implied_value_usd) + '</span></div>' +
       '</div></div>' +
-      '<div class="d-section"><h4>What moved the odds</h4>' +
-        '<p class="lede small">Each figure is the fitted slope times how far this protocol sits from the average on that feature, in log-odds.</p>' +
+      '<div class="d-section"><h4>What moved the score</h4>' +
+        '<p class="lede small">Each figure is the fitted slope times how far this protocol sits from the average on that feature, in log-odds. A high score means the record resembles the protocols that carry a token; it is not a probability that this one launches.</p>' +
         '<div class="arithmetic">' + moved.map(function (m) {
           return '<div><span>' + esc(m.meaning || m.feature) + '</span><span class="' + (m.c >= 0 ? 'up' : 'down') + '">' + signed(m.c) + '</span></div>';
         }).join('') + '</div></div>' +

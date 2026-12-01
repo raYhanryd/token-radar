@@ -89,7 +89,10 @@ function modelNote(radar: RadarData): string {
     '`value_if_launched` is the protocol\'s TVL times the median market-cap-to-TVL multiple of the launched',
     'protocols in its category, times a damped seven-day growth adjustment and a small breadth bonus.',
     '`launch_odds` is a logistic regression fitted on the snapshot\'s own protocols, one row per candidate,',
-    'labelled 1 when the protocol records a token and 0 when it records none.',
+    'labelled 1 when the protocol records a token and 0 when it records none. Read the number as a',
+    '**likeness score**: it says how much a protocol\'s record resembles the records that carry a token.',
+    'It is not the probability that this protocol launches a token, and it does not date a launch. The',
+    'page labels the column that way and says so in the same words.',
     '',
     `## Coefficients, fitted on ${v.fitted_on} candidate protocols (${v.positives} with a token)`,
     '',
@@ -98,7 +101,7 @@ function modelNote(radar: RadarData): string {
     ...v.coefficients.map((c) => `| \`${c.feature}\` | ${c.meaning} | ${c.beta > 0 ? '+' : ''}${c.beta.toFixed(3)} |`),
     '',
     `Intercept ${v.intercept.toFixed(3)}. Features are standardised per fold; the penalty is L2 with lambda`,
-    `${radar.model.odds_l2}, the intercept unpenalised. Fitted by Newton-Raphson on 442 rows, six parameters.`,
+    `${radar.model.odds_l2}, the intercept unpenalised. Fitted by Newton-Raphson on ${v.fitted_on} rows and ${v.coefficients.length} parameters.`,
     '',
     '## Held-out folds',
     '',
@@ -109,12 +112,19 @@ function modelNote(radar: RadarData): string {
     ),
     '',
     'The first fold is the number to read for this board: every protocol is scored by a model that never saw',
-    'it. The second is the warning. Fit on listings before the cutoff and scored after it, the model ranks',
-    'slightly *worse* than size alone, because within one listing cohort the other features are nearly',
-    'constant and the prior itself moves. The page says so rather than hiding it; the split is drawn by a',
-    'hash of the slug, so two runs of the program measure the same rows.',
+    'it. The split is drawn by a hash of the slug, so two runs of the program measure the same rows.',
     '',
   ];
+  const second = v.folds[1];
+  if (second !== undefined) {
+    // The comparison is read off the fold's own numbers, so the warning cannot say the wrong thing if a
+    // later snapshot moves the model either side of its baseline.
+    const worse = second.auc < second.auc_tvl_only;
+    lines.push(
+      `The second fold is the warning: fit on listings before the cutoff and scored after it, the model ranks ${worse ? 'worse' : 'better'} than size alone (AUC ${second.auc.toFixed(3)} against ${second.auc_tvl_only.toFixed(3)}), because within one listing cohort the other features are nearly constant and the prior itself moves. The page prints both folds rather than hiding the second.`,
+      '',
+    );
+  }
   const first = v.folds[0];
   if (first !== undefined) {
     lines.push('## Calibration of the out-of-fold odds', '', '| odds given | protocols | mean odds | carried a token |', '| --- | --- | --- | --- |');
@@ -129,8 +139,9 @@ function modelNote(radar: RadarData): string {
     '',
     'The snapshot records the day tracking began, not the day a token launched, so the event time of a',
     'launch is unobserved and a hazard model is not identifiable from these bytes. This is a discriminant:',
-    'the odds say a protocol\'s record is the kind that usually ends in a token. For a protocol that records',
-    'none, that is what makes it early. It is not a promise, not a date, and not investment advice.',
+    'the number says a protocol\'s record is the kind that usually ends in a token. For a protocol that',
+    'records none, that is what makes it early. So the board\'s `launch_odds` is a likeness score, not a',
+    'launch probability. It is not a promise, not a date, and not investment advice.',
     '',
   );
   return lines.join('\n');
