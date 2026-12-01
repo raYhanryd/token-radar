@@ -288,6 +288,28 @@ tr.top td:first-child { box-shadow: inset 2px 0 0 var(--mint); }
 }
 .steps li em { display: block; margin-top: 4px; font-style: normal; font: 400 11px/1.4 var(--mono); color: var(--dim); }
 
+/* ---------- odds bars, coefficients, validation ---------- */
+
+.odds { white-space: nowrap; }
+.odds .bar { margin-right: 8px; }
+
+.bar {
+  display: inline-block; vertical-align: middle;
+  width: 54px; height: 5px; border-radius: 999px;
+  background: #1b2735; overflow: hidden;
+}
+.bar i { display: block; height: 100%; background: var(--mint); border-radius: 999px; }
+.bar.pos i { background: var(--mint); }
+.bar.neg i { background: var(--amber); }
+
+.dir { white-space: nowrap; }
+.dir .bar { width: 76px; margin-right: 8px; }
+.dirlabel { font: 400 10.5px/1 var(--mono); color: var(--dim); text-transform: uppercase; letter-spacing: .06em; }
+
+.mono { font-family: var(--mono); font-size: 12px; color: var(--text); }
+.sub { display: block; margin-top: 2px; font: 400 10px/1.2 var(--mono); color: var(--dim); }
+.lede.small { font-size: 12.5px; margin-bottom: 10px; }
+
 /* ---------- footer ---------- */
 
 footer { margin-top: 40px; padding-top: 18px; border-top: 1px solid var(--line); color: var(--dim); font-size: 12px; }

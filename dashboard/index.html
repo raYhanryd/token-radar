@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Token Radar — pre-token protocols ranked by implied value</title>
+<title>Token Radar — launch odds x value for every protocol with no token</title>
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
@@ -14,7 +14,7 @@
     <p class="eyebrow"><span class="dot" aria-hidden="true"></span>make.fun &middot; token-radar-01 &middot; snapshot <span id="asof">&mdash;</span></p>
     <div class="title-row">
       <h1>Token&nbsp;Radar</h1>
-      <p class="deck">Every protocol in the snapshot that records <em>no token</em>, ranked by what a launch would be worth today &mdash; with the farm plan for each one.</p>
+      <p class="deck">Every protocol in the snapshot that records <em>no token</em>, ranked by the expected value of farming it: the odds a launch happens, times what that token would be worth. The odds are fitted and held out, not asserted.</p>
     </div>
     <dl class="stats" id="stats"></dl>
   </div>
@@ -45,7 +45,9 @@
       <label class="field">
         <span>Sort by</span>
         <select id="sort">
-          <option value="rank">Implied value (rank)</option>
+          <option value="rank">Expected value (rank)</option>
+          <option value="odds">Launch odds</option>
+          <option value="value">Value if it launches</option>
           <option value="tvl">TVL</option>
           <option value="growth">7-day growth</option>
           <option value="age">Time with no token</option>
@@ -61,16 +63,17 @@
     <p class="result-line" id="resultline" aria-live="polite"></p>
 
     <table class="board" id="board">
-      <caption class="vh">Pre-token protocols ranked by implied value. Select a row for its detail view and farm plan.</caption>
+      <caption class="vh">Protocols whose record carries no token, ranked by expected value: the fitted odds of a launch times the value if it launches. Select a row for its detail view and farm plan.</caption>
       <thead>
         <tr>
-          <th scope="col" class="num">Rank</th>
+          <th scope="col" class="num">#</th>
           <th scope="col">Protocol</th>
           <th scope="col">Category</th>
           <th scope="col" class="num">TVL</th>
           <th scope="col" class="num">7d</th>
           <th scope="col" class="num">No token for</th>
-          <th scope="col" class="num">Implied value</th>
+          <th scope="col" class="num">Launch odds</th>
+          <th scope="col" class="num">Expected value</th>
         </tr>
       </thead>
       <tbody id="rows"></tbody>
@@ -80,7 +83,7 @@
   <section id="pane-live" class="pane" hidden>
     <div class="notice">
       <h2>These protocols record a token that already trades</h2>
-      <p>They are shown here with the market's own numbers and are <strong>never</strong> mixed into the ranked board: a launch that already happened is not a launch to farm. The multiple column is their own market cap over their own TVL &mdash; the same ratio the model learns from.</p>
+      <p>They are shown here with the market's own numbers and are <strong>never</strong> ranked beside a protocol that has no token: a launch that already happened is not a launch to farm. They are also the odds model's training data &mdash; the 244 protocols on this side of the line are how the six features learn what a launched protocol looks like. The multiple column is their own market cap over their own TVL, the same ratio the value model learns from.</p>
     </div>
     <table class="board">
       <caption class="vh">Protocols whose token already trades.</caption>
@@ -100,28 +103,67 @@
 
   <section id="pane-method" class="pane" hidden>
     <div class="method">
-      <h2>How a rank is made</h2>
-      <p class="lede">No protocol name is special-cased. Every row goes through the same four factors, and every figure below is read off the sealed snapshot itself.</p>
+      <h2>Two numbers, one rank</h2>
+      <p class="lede">A launch has two parts and this board prices them apart instead of folding them into one hand-tuned multiplier. First: will a token exist at all? Second: what would it be worth? The rank is the product, so a giant protocol that will probably never launch and a tiny one that certainly will both lose to a large one that probably will.</p>
       <ol class="formula">
-        <li><b>Peer multiple</b><span>The median <code>market cap / TVL</code> of the launched protocols in the same category, winsorised to 0.01&ndash;5x and used only where at least three peers exist; otherwise the snapshot-wide median. A lending protocol and a liquid-staking receipt do not trade at the same multiple of TVL, and this is where the board learns that.</span></li>
-        <li><b>Growth</b><span>The protocol's own seven-day TVL change, clamped to &plusmn;40&nbsp;% and weighted at a quarter: a fast-growing protocol would launch into a hotter market, but one week is not a trend.</span></li>
-        <li><b>Tenure</b><span>Time listed with no token, from 0.85&times; for a protocol listed this week to 1.45&times; after four years: a longer record is a launch that clears a higher price.</span></li>
-        <li><b>Breadth</b><span>+2&nbsp;% for each chain beyond the first, capped at five: a protocol live on five chains has five markets to launch into.</span></li>
+        <li><b>Launch odds &mdash; fitted, not asserted</b><span>A logistic regression on six fields the snapshot already carries, fitted by penalised Newton&ndash;Raphson on the protocols whose token already trades (the label) against the ones with no token. The coefficients below are this run's, and nothing about a protocol's name enters the fit.</span></li>
+        <li><b>Value if it launches &mdash; read off launched peers</b><span>TVL &times; the median market-cap-to-TVL multiple of the launched protocols in the same category (winsorised to 0.01&ndash;5&times; and used only where at least three peers exist, else the snapshot-wide median), adjusted a quarter of the way for the protocol's own seven-day TVL change and 2&nbsp;% per extra chain.</span></li>
+        <li><b>Expected value &mdash; the rank</b><span><code>E = odds x value-if-launched</code>. It is the number a farmer should act on: what the position is worth on average across the launches and non-launches the model expects. Every factor travels with the row, so the detail view shows the whole arithmetic.</span></li>
       </ol>
-      <p class="disclaimer">An implied value is this entry's own claim about a protocol's record, never a prediction that a token is issued, and never investment advice. DefiLlama's record is not proof: a protocol here may hold a token its record does not carry.</p>
+
+      <h3>The six features and what they earned</h3>
+      <p class="lede">Standardised slopes from the fit on all <span id="fitn">&mdash;</span> candidate protocols. A positive slope raises the odds; the size of the bar is the size of the effect on the log-odds.</p>
+      <table class="board compact" id="coefs">
+        <caption class="vh">The odds model's coefficients, with the sign and size of each effect.</caption>
+        <thead><tr><th scope="col">Feature</th><th scope="col">What it is</th><th scope="col" class="num">Slope</th><th scope="col">Direction</th></tr></thead>
+        <tbody></tbody>
+      </table>
+
+      <h3>What the held-out folds measured</h3>
+      <p class="lede" id="valintro">&mdash;</p>
+      <table class="board compact" id="folds">
+        <caption class="vh">Held-out performance of the odds model, against a ranking by TVL alone.</caption>
+        <thead>
+          <tr>
+            <th scope="col">Fold</th>
+            <th scope="col" class="num">Fitted on</th>
+            <th scope="col" class="num">Scored on</th>
+            <th scope="col" class="num">AUC</th>
+            <th scope="col" class="num">TVL alone</th>
+            <th scope="col" class="num">Brier</th>
+            <th scope="col" class="num">Top decile</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+
+      <h3>Are the odds the right size, not just the right order?</h3>
+      <p class="lede">AUC says the model puts launches above non-launches. Calibration says something harder: when it says 40&nbsp;%, do 40&nbsp;% of those protocols turn out to carry a token? Each row is one tenth of the out-of-fold predictions, binned by the odds the model gave them.</p>
+      <table class="board compact" id="calib">
+        <caption class="vh">Calibration of the odds model's held-out predictions.</caption>
+        <thead><tr><th scope="col">Odds the model gave</th><th scope="col" class="num">Protocols</th><th scope="col" class="num">Mean odds</th><th scope="col" class="num">Carried a token</th><th scope="col">Calibration</th></tr></thead>
+        <tbody></tbody>
+      </table>
+
+      <h3>What this model cannot know</h3>
+      <p class="lede">The snapshot records the day DefiLlama began tracking a protocol, not the day its token launched. So the natural model here &mdash; a hazard rate over time to launch &mdash; is not identifiable from these bytes: for a protocol that already has a token the event time is unobserved, and only its upper bound survives. What is identifiable is the cross-section, and that is all this is: a discriminant fitted to <em>has a token recorded</em>, not a survival model.</p>
+      <p class="lede">Two consequences, stated rather than buried. The odds are a <strong>likeness score</strong>: for a protocol that records no token, a high number means its record is the kind that usually ends in a launch, which is what makes it early &mdash; it is not a promise, and it is not a date. And out of time the model is weaker than size alone, which the second fold shows rather than hides.</p>
+
       <h3>Peer multiples in this snapshot</h3>
-      <table class="board compact">
+      <table class="board compact" id="multiples">
         <caption class="vh">The median market-cap-to-TVL multiple of launched protocols, by category.</caption>
         <thead><tr><th scope="col">Category</th><th scope="col" class="num">Launched peers</th><th scope="col" class="num">Median MC / TVL</th><th scope="col" class="num">On the board</th></tr></thead>
-        <tbody id="multiples"></tbody>
+        <tbody></tbody>
       </table>
+
+      <p class="disclaimer">An expected value is this entry's own claim about a protocol's record, never a prediction that a token is issued, never a date, and never investment advice. DefiLlama's record is not proof: a protocol here may hold a token its record does not carry.</p>
     </div>
   </section>
 </main>
 
 <footer class="wrap">
   <p id="source">&mdash;</p>
-  <p>Built for make.fun's token-radar-01. The dashboard renders from a sealed snapshot with no network request of any kind.</p>
+  <p>Built for make.fun's token-radar-01. The dashboard renders from a sealed snapshot with no network request of any kind, and two runs of the program write the same bytes.</p>
 </footer>
 
 <aside id="drawer" class="drawer" aria-labelledby="drawer-name" hidden>

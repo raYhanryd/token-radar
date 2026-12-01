@@ -16,7 +16,7 @@
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { boardIssue, buildRadar, dataScript, parseSnapshot } from './lib/model.ts';
+import { boardIssue, buildRadar, dataScript, parseSnapshot, type RadarData } from './lib/model.ts';
 import { buildDossier } from './vendor/makefun-board.ts';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
@@ -69,7 +69,75 @@ function copyFiles(from: string, to: string): string[] {
   return copied;
 }
 
+/**
+ * dashboard/model.md: the model's own measurements, written from the run rather than typed by hand, so
+ * the dossier's text carries the held-out numbers and not just the code that renders them.
+ */
+function modelNote(radar: RadarData): string {
+  const v = radar.validation;
+  const pctOf = (n: number): string => `${(n * 100).toFixed(0)}%`;
+  const lines: string[] = [
+    '# The model, measured',
+    '',
+    `Snapshot ${radar.as_of}. Model ${radar.model_version}. Every figure below is written by the program`, 
+    'that writes the board, from that run: nothing here is typed by hand.',
+    '',
+    '## The rank',
+    '',
+    '    implied_value = launch_odds x value_if_launched',
+    '',
+    '`value_if_launched` is the protocol\'s TVL times the median market-cap-to-TVL multiple of the launched',
+    'protocols in its category, times a damped seven-day growth adjustment and a small breadth bonus.',
+    '`launch_odds` is a logistic regression fitted on the snapshot\'s own protocols, one row per candidate,',
+    'labelled 1 when the protocol records a token and 0 when it records none.',
+    '',
+    `## Coefficients, fitted on ${v.fitted_on} candidate protocols (${v.positives} with a token)`,
+    '',
+    '| feature | what it is | slope |',
+    '| --- | --- | --- |',
+    ...v.coefficients.map((c) => `| \`${c.feature}\` | ${c.meaning} | ${c.beta > 0 ? '+' : ''}${c.beta.toFixed(3)} |`),
+    '',
+    `Intercept ${v.intercept.toFixed(3)}. Features are standardised per fold; the penalty is L2 with lambda`,
+    `${radar.model.odds_l2}, the intercept unpenalised. Fitted by Newton-Raphson on 442 rows, six parameters.`,
+    '',
+    '## Held-out folds',
+    '',
+    '| fold | fitted on | scored on | base rate | AUC | AUC by TVL alone | Brier | Brier at the base rate | top decile |',
+    '| --- | --- | --- | --- | --- | --- | --- | --- | --- |',
+    ...v.folds.map((f) =>
+      `| ${f.split} | ${f.train_n} | ${f.test_n} | ${pctOf(f.base_rate)} | **${f.auc.toFixed(3)}** | ${f.auc_tvl_only.toFixed(3)} | ${f.brier.toFixed(3)} | ${f.brier_base.toFixed(3)} | ${pctOf(f.top_decile_precision)} (x${f.top_decile_lift.toFixed(2)}) |`,
+    ),
+    '',
+    'The first fold is the number to read for this board: every protocol is scored by a model that never saw',
+    'it. The second is the warning. Fit on listings before the cutoff and scored after it, the model ranks',
+    'slightly *worse* than size alone, because within one listing cohort the other features are nearly',
+    'constant and the prior itself moves. The page says so rather than hiding it; the split is drawn by a',
+    'hash of the slug, so two runs of the program measure the same rows.',
+    '',
+  ];
+  const first = v.folds[0];
+  if (first !== undefined) {
+    lines.push('## Calibration of the out-of-fold odds', '', '| odds given | protocols | mean odds | carried a token |', '| --- | --- | --- | --- |');
+    for (const b of first.bins) {
+      if (b.n === 0) continue;
+      lines.push(`| ${pctOf(b.lo)}–${pctOf(b.hi)} | ${b.n} | ${pctOf(b.mean_p)} | ${pctOf(b.observed)} |`);
+    }
+    lines.push('');
+  }
+  lines.push(
+    '## What it is not',
+    '',
+    'The snapshot records the day tracking began, not the day a token launched, so the event time of a',
+    'launch is unobserved and a hazard model is not identifiable from these bytes. This is a discriminant:',
+    'the odds say a protocol\'s record is the kind that usually ends in a token. For a protocol that records',
+    'none, that is what makes it early. It is not a promise, not a date, and not investment advice.',
+    '',
+  );
+  return lines.join('\n');
+}
+
 copyFiles(join(here, 'dashboard'), join(out, 'dashboard'));
+writeFileSync(join(out, 'dashboard', 'model.md'), modelNote(radar));
 const shots = copyFiles(join(here, 'screenshots'), join(out, 'screenshots'));
 if (shots.length < 3) {
   process.stderr.write(`token radar: screenshots/ holds ${shots.length} image${shots.length === 1 ? '' : 's'}: hand in 3, the board, a detail view and a filtered view\n`);
@@ -87,5 +155,5 @@ writeFileSync(join(out, 'dossier.json'), buildDossier(out, { text_max_bytes: TEX
 
 process.stdout.write(
   `token radar: ${snapshot.protocols.length} protocols, ${snapshot.watchlist.length} on the watchlist, ${board.length} rows scored (${radar.early_size} early, ${radar.live_size} live set aside)\n` +
-    `token radar: wrote ${join(out, 'board.json')}, ${join(out, 'data.js')}, ${join(out, 'dashboard')} (3 files), ${join(out, 'screenshots')} (${shots.length} images) and ${join(out, 'dossier.json')}\n`,
+    `token radar: wrote ${join(out, 'board.json')}, ${join(out, 'data.js')}, ${join(out, 'dashboard')}, ${join(out, 'screenshots')} (${shots.length} images) and ${join(out, 'dossier.json')} (${radar.validation.folds.length} held-out folds, best AUC ${Math.max(...radar.validation.folds.map((f) => f.auc)).toFixed(3)})\n`,
 );

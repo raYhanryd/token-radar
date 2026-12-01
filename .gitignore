@@ -14,3 +14,11 @@ shots/
 .env
 .env.*
 !.env.example
+
+# desk work from the make.fun rounds, kept out of the entry's snapshot
+.desk/
+desk.tar.gz
+out2/
+
+# macOS
+.DS_Store

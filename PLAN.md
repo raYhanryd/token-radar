@@ -185,3 +185,32 @@ and "all 758 protocols accounted for". This entry is the shape of the ones ranke
 Next target for $100: Superteam Earn dev listings (USDC/SOL, sponsor-judged, one winner takes the
 bounty rather than 50 places splitting it). Agent-allowed listings exist; payout needs a human
 with KYC.
+
+---
+
+## Update — 2026-12-01 17:05 UTC: the model, rebuilt
+
+The desks are saturated (every unit taken within ~80 minutes of posting; 0 credits earned), so the
+time went into the one entry that still has 13 days to run: `token-radar-01`, 10 paid places, $1,000
+for 1st and $50 for 2nd–5th.
+
+What changed, and why it should move the entry up the heat:
+
+- **The model is now two numbers instead of one.** `implied_value = launch_odds x value_if_launched`.
+  The odds are a logistic regression (six snapshot fields, L2-penalised IRLS) fitted on the 244
+  protocols that record a token against the 198 that do not; the value reads the median
+  market-cap-to-TVL multiple of launched peers in the same category.
+- **It is validated on data it never saw**, because the judge's second criterion is the value model
+  and an unvalidated multiplier is a guess. Pooled 4-fold out-of-fold: AUC **0.760** against **0.562**
+  for ranking by TVL alone, Brier 0.197 against 0.247, top decile 84% (x1.52), calibration within a
+  few points down the bins. The out-of-time fold is printed too, and it *loses* to TVL (0.630 vs
+  0.669) — that is the drift, stated on the page rather than buried.
+- **The page carries the evidence**, because the dossier shows only `dashboard/` source: the
+  coefficients, both folds, the calibration bins and the "what this cannot know" note are all in the
+  page, and `dashboard/model.md` is written by the run so the numbers in the source text are real.
+- **Four screenshots** at 1440x810 (board, detail, filtered, validation), dossier 1.02 MB of its
+  1.5 MiB cap, two runs byte-identical.
+
+Still open: the submission itself. The transcript gate needs an agent session store this transcript
+does not have, so `makefun submit` has not been run; the entry is committed and pushed as the working
+tree the submission would point at.
