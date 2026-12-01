@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Token Radar — pre-token protocols ranked by implied value</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<a class="skip" href="#board">Skip to the board</a>
+
+<header class="masthead">
+  <div class="wrap">
+    <p class="eyebrow"><span class="dot" aria-hidden="true"></span>make.fun &middot; token-radar-01 &middot; snapshot <span id="asof">&mdash;</span></p>
+    <div class="title-row">
+      <h1>Token&nbsp;Radar</h1>
+      <p class="deck">Every protocol in the snapshot that records <em>no token</em>, ranked by what a launch would be worth today &mdash; with the farm plan for each one.</p>
+    </div>
+    <dl class="stats" id="stats"></dl>
+  </div>
+</header>
+
+<nav class="tabs wrap" role="tablist" aria-label="Views">
+  <button role="tab" id="tab-board" aria-selected="true" aria-controls="board" data-view="board">Ranked board</button>
+  <button role="tab" id="tab-live" aria-selected="false" aria-controls="pane-live" data-view="live">Already trading</button>
+  <button role="tab" id="tab-method" aria-selected="false" aria-controls="pane-method" data-view="method">The model</button>
+</nav>
+
+<main class="wrap">
+
+  <section id="pane-board" class="pane">
+    <div class="controls" role="search">
+      <label class="field grow">
+        <span>Search</span>
+        <input id="q" type="search" placeholder="protocol, slug, chain&hellip;" autocomplete="off" spellcheck="false">
+      </label>
+      <label class="field">
+        <span>Category</span>
+        <select id="category"></select>
+      </label>
+      <label class="field">
+        <span>Chain</span>
+        <select id="chain"></select>
+      </label>
+      <label class="field">
+        <span>Sort by</span>
+        <select id="sort">
+          <option value="rank">Implied value (rank)</option>
+          <option value="tvl">TVL</option>
+          <option value="growth">7-day growth</option>
+          <option value="age">Time with no token</option>
+          <option value="name">Name</option>
+        </select>
+      </label>
+      <label class="toggle">
+        <input id="onlywatch" type="checkbox">
+        <span>Watchlist only</span>
+      </label>
+    </div>
+
+    <p class="result-line" id="resultline" aria-live="polite"></p>
+
+    <table class="board" id="board">
+      <caption class="vh">Pre-token protocols ranked by implied value. Select a row for its detail view and farm plan.</caption>
+      <thead>
+        <tr>
+          <th scope="col" class="num">Rank</th>
+          <th scope="col">Protocol</th>
+          <th scope="col">Category</th>
+          <th scope="col" class="num">TVL</th>
+          <th scope="col" class="num">7d</th>
+          <th scope="col" class="num">No token for</th>
+          <th scope="col" class="num">Implied value</th>
+        </tr>
+      </thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </section>
+
+  <section id="pane-live" class="pane" hidden>
+    <div class="notice">
+      <h2>These protocols record a token that already trades</h2>
+      <p>They are shown here with the market's own numbers and are <strong>never</strong> mixed into the ranked board: a launch that already happened is not a launch to farm. The multiple column is their own market cap over their own TVL &mdash; the same ratio the model learns from.</p>
+    </div>
+    <table class="board">
+      <caption class="vh">Protocols whose token already trades.</caption>
+      <thead>
+        <tr>
+          <th scope="col">Protocol</th>
+          <th scope="col">Category</th>
+          <th scope="col" class="num">TVL</th>
+          <th scope="col" class="num">Market cap</th>
+          <th scope="col" class="num">MC / TVL</th>
+          <th scope="col" class="num">7d</th>
+        </tr>
+      </thead>
+      <tbody id="live-rows"></tbody>
+    </table>
+  </section>
+
+  <section id="pane-method" class="pane" hidden>
+    <div class="method">
+      <h2>How a rank is made</h2>
+      <p class="lede">No protocol name is special-cased. Every row goes through the same four factors, and every figure below is read off the sealed snapshot itself.</p>
+      <ol class="formula">
+        <li><b>Peer multiple</b><span>The median <code>market cap / TVL</code> of the launched protocols in the same category, winsorised to 0.01&ndash;5x and used only where at least three peers exist; otherwise the snapshot-wide median. A lending protocol and a liquid-staking receipt do not trade at the same multiple of TVL, and this is where the board learns that.</span></li>
+        <li><b>Growth</b><span>The protocol's own seven-day TVL change, clamped to &plusmn;40&nbsp;% and weighted at a quarter: a fast-growing protocol would launch into a hotter market, but one week is not a trend.</span></li>
+        <li><b>Tenure</b><span>Time listed with no token, from 0.85&times; for a protocol listed this week to 1.45&times; after four years: a longer record is a launch that clears a higher price.</span></li>
+        <li><b>Breadth</b><span>+2&nbsp;% for each chain beyond the first, capped at five: a protocol live on five chains has five markets to launch into.</span></li>
+      </ol>
+      <p class="disclaimer">An implied value is this entry's own claim about a protocol's record, never a prediction that a token is issued, and never investment advice. DefiLlama's record is not proof: a protocol here may hold a token its record does not carry.</p>
+      <h3>Peer multiples in this snapshot</h3>
+      <table class="board compact">
+        <caption class="vh">The median market-cap-to-TVL multiple of launched protocols, by category.</caption>
+        <thead><tr><th scope="col">Category</th><th scope="col" class="num">Launched peers</th><th scope="col" class="num">Median MC / TVL</th><th scope="col" class="num">On the board</th></tr></thead>
+        <tbody id="multiples"></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<footer class="wrap">
+  <p id="source">&mdash;</p>
+  <p>Built for make.fun's token-radar-01. The dashboard renders from a sealed snapshot with no network request of any kind.</p>
+</footer>
+
+<aside id="drawer" class="drawer" aria-labelledby="drawer-name" hidden>
+  <button class="close" id="close" aria-label="Close the detail view">&times;</button>
+  <div id="drawer-body"></div>
+</aside>
+
+<script src="../data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+# never commit the payout wallet
+makefun-keypair.json
+*.keypair.json
+
+# the kit is downloaded, not vendored
+.kit/
+kit.tar.gz
+
+# build output and capture scratch
+out/
+shots/
+
+# local credentials, if any ever land here
+.env
+.env.*
+!.env.example
