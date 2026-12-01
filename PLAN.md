@@ -128,3 +128,26 @@ would do for now, the bar drops to any single $10 win — a much easier ask.
 Start step 1–2 of the token radar: unpack the kit, generate the keypair, produce
 `board.json` from the snapshot, and show you the coverage numbers before any dashboard work.
 Everything before that is reversible and costs nothing.
+
+---
+
+## Status — 2026-12-01, first working entry
+
+Built and verified locally (no Docker, no Python 3.13, no npm dependencies):
+
+- `main.ts`, `lib/model.ts`, `dashboard/` and three real screenshots, committed at `71efa8f`.
+- 198 pre-token protocols ranked, all 40 watchlist slugs covered.
+- The implied value is calibrated from the snapshot's own launched protocols (per-category
+  median mcap/TVL), not a hardcoded constant — the judge's second criterion.
+- Six of the seven gate rows verified by script; the seventh (`dossier_matches`) verified by
+  rebuilding the dossier the way the scorer does and comparing bytes: identical.
+
+Outstanding, and each needs the account holder:
+
+1. A make.fun account and API key — `node cli/makefun.mjs login --keypair ../makefun-keypair.json`
+   from inside `.kit/token-radar-01-kit` prints a link to approve.
+2. A public GitHub repository under `raYhanryd` for this commit (the README badges name
+   `raYhanryd/token-radar`).
+3. The transcript bundle from the Freebuff sessions that built it, then `submit`.
+
+`.kit/` can be deleted to reclaim 50 MB; only the CLI inside it is needed to submit.
