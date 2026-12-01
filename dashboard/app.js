@@ -12,6 +12,9 @@
   var D = window.RADAR;
   if (!D) return;
 
+  var V = D.validation;
+  var cv = V.folds[0] || null;
+
   var $ = function (id) { return document.getElementById(id); };
 
   // ---------- formatting ----------
@@ -65,9 +68,6 @@
   var state = { q: '', category: 'all', chain: 'all', sort: 'rank', dir: 1, watchOnly: false };
 
   // ---------- header ----------
-
-  var V = D.validation;
-  var cv = V.folds[0] || null;
 
   $('asof').textContent = D.as_of;
   $('source').textContent = 'Source: ' + D.source + '. Watchlist floor: ' + usd(D.floor_usd) + ' of TVL. Model ' + D.model_version + '.';
@@ -154,7 +154,9 @@
 
   // ---------- the live set ----------
 
-  $('live-rows').innerHTML = D.live.slice(0, 120).map(function (r) {
+  // Every live protocol is rendered. The notice above this table counts them from D.live_size, so a cap
+  // here would contradict the page's own number and silently hide rows from the model's training set.
+  $('live-rows').innerHTML = D.live.map(function (r) {
     var g = pct(r.change_7d);
     var ratio = r.mcap_usd !== null && r.tvl_usd > 0 ? r.mcap_usd / r.tvl_usd : null;
     return '<tr tabindex="0" data-live="' + esc(r.slug) + '">' +
@@ -230,23 +232,37 @@
     document.body.style.overflow = '';
   }
 
+  /** The first row in `list` with this slug, or null. */
+  function findBy(list, slug) {
+    for (var i = 0; i < list.length; i++) if (list[i].slug === slug) return list[i];
+    return null;
+  }
+
+  function showDrawer(html) {
+    $('drawer-body').innerHTML = html;
+    drawer.hidden = false;
+    drawer.scrollTop = 0;
+    $('close').focus();
+  }
+
+  /** A farm step's one string split back into its action and its "cost · time" tail. */
+  function stepParts(s) {
+    var at = s.indexOf(' Cost: ');
+    if (at === -1) return { action: s, tail: '' };
+    var parts = s.slice(at + 7).split('Time: ');
+    var cost = parts[0].trim().replace(/\.$/, '');
+    var took = (parts[1] || '').trim().replace(/\.$/, '');
+    return { action: s.slice(0, at), tail: cost + (took ? ' · ' + took : '') };
+  }
+
   function openRow(slug) {
-    var r = null;
-    for (var i = 0; i < D.rows.length; i++) if (D.rows[i].slug === slug) { r = D.rows[i]; break; }
+    var r = findBy(D.rows, slug);
     if (!r) return;
     var g = pct(r.change_7d);
 
     var steps = r.farm_steps.map(function (s) {
-      var at = s.indexOf(' Cost: ');
-      var action = at === -1 ? s : s.slice(0, at);
-      var tail = '';
-      if (at !== -1) {
-        var parts = s.slice(at + 7).split('Time: ');
-        var cost = parts[0].trim().replace(/\.$/, '');
-        var took = (parts[1] || '').trim().replace(/\.$/, '');
-        tail = cost + (took ? ' · ' + took : '');
-      }
-      return '<li>' + esc(action) + (tail ? '<em>' + esc(tail) + '</em>' : '') + '</li>';
+      var parts = stepParts(s);
+      return '<li>' + esc(parts.action) + (parts.tail ? '<em>' + esc(parts.tail) + '</em>' : '') + '</li>';
     }).join('');
 
     // The peer multiple is only this category's when enough launched peers exist to trust it; otherwise
@@ -265,7 +281,7 @@
       ? 'Rank ' + r.rank + ' of ' + D.board_size + ' · on the watchlist'
       : 'Rank ' + r.rank + ' of ' + D.board_size + ' · ' + (r.tvl_usd >= D.floor_usd ? 'found outside the watchlist' : 'below the house floor');
 
-    $('drawer-body').innerHTML =
+    showDrawer(
       '<p class="d-kicker">' + esc(kicked) + '</p>' +
       '<h2 class="d-name" id="drawer-name">' + esc(r.name) + '</h2>' +
       '<p class="d-slug">' + esc(r.slug) + ' · ' + esc(r.category || 'Uncategorised') + '</p>' +
@@ -292,20 +308,16 @@
         '<div class="arithmetic">' + moved.map(function (m) {
           return '<div><span>' + esc(m.meaning || m.feature) + '</span><span class="' + (m.c >= 0 ? 'up' : 'down') + '">' + signed(m.c) + '</span></div>';
         }).join('') + '</div></div>' +
-      '<div class="d-section"><h4>Farm plan · ' + r.farm_steps.length + ' steps</h4><ol class="steps">' + steps + '</ol></div>';
-
-    drawer.hidden = false;
-    drawer.scrollTop = 0;
-    $('close').focus();
+      '<div class="d-section"><h4>Farm plan · ' + r.farm_steps.length + ' steps</h4><ol class="steps">' + steps + '</ol></div>'
+    );
   }
 
   function openLive(slug) {
-    var r = null;
-    for (var i = 0; i < D.live.length; i++) if (D.live[i].slug === slug) { r = D.live[i]; break; }
+    var r = findBy(D.live, slug);
     if (!r) return;
     var g = pct(r.change_7d);
     var ratio = r.mcap_usd !== null && r.tvl_usd > 0 ? r.mcap_usd / r.tvl_usd : null;
-    $('drawer-body').innerHTML =
+    showDrawer(
       '<p class="d-kicker">Already trading · kept out of the ranked board</p>' +
       '<h2 class="d-name" id="drawer-name">' + esc(r.name) + '</h2>' +
       '<p class="d-slug">' + esc(r.slug) + ' · ' + esc(r.category || 'Uncategorised') + '</p>' +
@@ -314,10 +326,8 @@
         '<div><b>Market cap / TVL</b>' + (ratio === null ? '—' : '×' + ratio.toFixed(2)) + '</div>' +
         '<div><b>7-day TVL change</b><span class="' + g.cls + '">' + g.text + '</span></div>' +
         '<div><b>Chains</b>' + esc(r.chains.join(', ') || '—') + '</div></div>' +
-      '<div class="d-section"><h4>Why it is not on the board</h4><p class="lede small">This protocol records a token that already trades, so a launch has already happened here. It is shown with the market’s numbers and its own market-cap-to-TVL ratio &mdash; the same ratio the value model reads off launched protocols, and one of the rows the odds model was fitted on &mdash; but it is never ranked beside a protocol whose token does not exist yet.</p></div>';
-    drawer.hidden = false;
-    drawer.scrollTop = 0;
-    $('close').focus();
+      '<div class="d-section"><h4>Why it is not on the board</h4><p class="lede small">This protocol records a token that already trades, so a launch has already happened here. It is shown with the market’s numbers and its own market-cap-to-TVL ratio &mdash; the same ratio the value model reads off launched protocols, and one of the rows the odds model was fitted on &mdash; but it is never ranked beside a protocol whose token does not exist yet.</p></div>'
+    );
   }
 
   // ---------- wiring ----------

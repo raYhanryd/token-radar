@@ -79,7 +79,7 @@ function modelNote(radar: RadarData): string {
   const lines: string[] = [
     '# The model, measured',
     '',
-    `Snapshot ${radar.as_of}. Model ${radar.model_version}. Every figure below is written by the program`, 
+    `Snapshot ${radar.as_of}. Model ${radar.model_version}. Every figure below is written by the program`,
     'that writes the board, from that run: nothing here is typed by hand.',
     '',
     '## The rank',

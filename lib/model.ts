@@ -639,11 +639,15 @@ function calibration(ps: number[], ys: number[]): CalibrationBin[] {
   return bins;
 }
 
-/** One held-out prediction: the odds the model gave, the label, and the TVL the baseline would rank by. */
+/**
+ * One held-out prediction: the odds the model gave, the label, and log10 TVL. The baseline ranks by TVL
+ * alone; log10 is monotone in TVL, so it puts the rows in the same order and the baseline's AUC is the
+ * same number either way.
+ */
 interface Scored {
   p: number;
   y: number;
-  tvl: number;
+  size: number;
 }
 
 /** Score held-out predictions, against the TVL-only ranking as the baseline. */
@@ -668,8 +672,8 @@ function evaluate(split: string, trainN: number, scored: Scored[]): Fold {
   const topHits = order.slice(0, cut).reduce((s, o) => s + o.y, 0);
   const topPrecision = cut === 0 ? 0 : topHits / cut;
 
-  // The baseline everyone already has: rank by TVL alone.
-  const tvlScores = scored.map((r) => r.tvl);
+  // The baseline everyone already has: rank by size alone.
+  const sizeScores = scored.map((r) => r.size);
 
   return {
     split,
@@ -678,7 +682,7 @@ function evaluate(split: string, trainN: number, scored: Scored[]): Fold {
     test_pos: positives,
     base_rate: round4(baseRate),
     auc: round4(auc(ps, ys) ?? 0.5),
-    auc_tvl_only: round4(auc(tvlScores, ys) ?? 0.5),
+    auc_tvl_only: round4(auc(sizeScores, ys) ?? 0.5),
     brier: round4(brier / n),
     brier_base: round4(baseRate * (1 - baseRate)),
     log_loss: round4(logLoss / n),
@@ -689,12 +693,13 @@ function evaluate(split: string, trainN: number, scored: Scored[]): Fold {
 }
 
 /**
- * Both held-out folds.
+ * The held-out folds.
  *
  * The first is k-fold cross-validation pooled out-of-fold: every labelled protocol is scored exactly
  * once by a model that never saw it, so the numbers are measured on all of them, not on a lucky
- * quarter. The folds are drawn by a hash of the slug, stratified by label, so the split is
- * reproducible and two runs score the same rows.
+ * quarter. `holdout_share` of 0.25 makes four folds. They are drawn by a hash of the slug and taken
+ * within each label class, so both classes are spread evenly, the split is reproducible and two runs
+ * score exactly the same rows.
  *
  * The second is out of time: fit on protocols DefiLlama was already tracking before the median
  * listing date, then scored on everything listed after it. That is the only fold here that faces the
@@ -722,12 +727,13 @@ export function validate(protocols: SnapshotProtocol[], asOf: string, model: Mod
   for (let f = 0; f < k; f++) {
     const train = all.filter((r) => foldOf.get(r.p.slug) !== f);
     const test = all.filter((r) => foldOf.get(r.p.slug) === f);
-    if (test.length === 0) continue;
+    if (train.length === 0 || test.length === 0) continue;
     trainN += train.length;
     const foldModel = fitOdds(train, model.odds_l2, model.category_smoothing);
-    for (const r of test) pooled.push({ p: predict(foldModel, r.raw), y: r.y, tvl: r.raw[0]! });
+    for (const r of test) pooled.push({ p: predict(foldModel, r.raw), y: r.y, size: r.raw[0]! });
   }
-  pooled.sort((a, b) => a.tvl - b.tvl || a.y - b.y);
+  pooled.sort((a, b) => a.size - b.size || a.y - b.y);
+  // A pooled fold's train_n is the mean size of the models that scored it: one row per fold, averaged.
   if (pooled.length > 0) folds.push(evaluate(`${k}-fold, pooled out-of-fold`, Math.round(trainN / k), pooled));
 
   // ---- fold 2: out of time, fitted before the median listing date
@@ -738,8 +744,8 @@ export function validate(protocols: SnapshotProtocol[], asOf: string, model: Mod
     const future = all.filter((r) => r.p.listed_at !== null && r.p.listed_at > cutoff);
     if (past.length > 20 && future.length > 20) {
       const timeModel = fitOdds(past, model.odds_l2, model.category_smoothing);
-      const scored = future.map((r) => ({ p: predict(timeModel, r.raw), y: r.y, tvl: r.raw[0]! }));
-      scored.sort((a, b) => a.tvl - b.tvl || a.y - b.y);
+      const scored = future.map((r) => ({ p: predict(timeModel, r.raw), y: r.y, size: r.raw[0]! }));
+      scored.sort((a, b) => a.size - b.size || a.y - b.y);
       folds.push(evaluate(`fitted before ${cutoff}, scored after it`, past.length, scored));
     }
   }
@@ -1019,23 +1025,58 @@ export function parseSnapshot(text: string): Snapshot {
   return { as_of: o.as_of, source: o.source, floor_usd: o.floor_usd, protocols, watchlist: o.watchlist as string[] };
 }
 
-/** Why a board is not one the gate will take, or null. */
+/**
+ * Why a board is not one the gate will take, or null. Every check is on the board the model just
+ * wrote, against the snapshot it was written from, and every message names the row it failed on.
+ */
 export function boardIssue(board: BoardRow[], snapshot: Snapshot): string | null {
+  // Coverage: the watchlist is the floor the brief sets, so a missing slug is the first thing to say.
   const slugs = new Set(board.map((r) => r.slug));
+  if (slugs.size !== board.length) return `the board holds ${board.length} rows but only ${slugs.size} distinct slugs`;
   const missing = snapshot.watchlist.filter((s) => !slugs.has(s));
-  if (missing.length > 0) return `the board misses ${missing.length} watchlist slug${missing.length === 1 ? '' : 's'}: ${missing.slice(0, 5).join(', ')}`;
-  if (board.length < 100) return `the board holds ${board.length} rows: the gate wants at least 100`;
-  const ranks = board.map((r) => r.rank).sort((a, b) => a - b);
-  for (let i = 0; i < ranks.length; i++) if (ranks[i] !== i + 1) return `rank ${i + 1} is ${ranks[i]}`;
-  for (let i = 1; i < board.length; i++) if (board[i]!.implied_value_usd > board[i - 1]!.implied_value_usd) return `row ${i + 1} outranks row ${i} on implied value`;
-  if (board.length >= 2 && board[0]!.implied_value_usd === board[board.length - 1]!.implied_value_usd) {
-    return `all ${board.length} rows share the same implied value: a board that ranks nothing by value is not a ranking`;
+  if (missing.length > 0) {
+    return `the board misses ${missing.length} watchlist slug${missing.length === 1 ? '' : 's'}: ${missing.slice(0, 5).join(', ')}`;
   }
+
+  // Row count: 100 to 4,000, the range the gate accepts.
+  if (board.length < 100) return `the board holds ${board.length} rows: the gate wants at least 100`;
+  if (board.length > 4_000) return `the board holds ${board.length} rows: the gate takes at most 4,000`;
+
+  // Ranks: each row's own rank field, 1..N with no gap and no repeat.
+  const ranks = board.map((r) => r.rank).sort((a, b) => a - b);
+  for (let i = 0; i < ranks.length; i++) {
+    if (ranks[i] !== i + 1) return `row ${i + 1} carries rank ${ranks[i]}: ranks must run 1..${board.length} with no gap`;
+  }
+
+  // Each row's own value first, so a bad number is named as a bad number and not as a sorting fault.
   for (const r of board) {
+    if (!Number.isSafeInteger(r.implied_value_usd) || r.implied_value_usd <= 0) {
+      return `${r.slug} has implied value ${r.implied_value_usd}: a row needs a whole positive number of dollars`;
+    }
     if (r.implied_value_usd > 100_000_000_000_000) return `${r.slug} has an implied value past $100 trillion`;
-    if (!Number.isSafeInteger(r.implied_value_usd) || r.implied_value_usd <= 0) return `${r.slug} has implied value ${r.implied_value_usd}`;
-    if (r.farm_steps.length < 3 || r.farm_steps.length > 12) return `${r.slug} has ${r.farm_steps.length} farm steps`;
-    for (const s of r.farm_steps) if (s.length < 20 || s.length > 600) return `${r.slug} has a farm step of ${s.length} characters`;
+  }
+
+  // Order: rank 1 is the most valuable, so implied value never rises as the rank falls.
+  for (let i = 1; i < board.length; i++) {
+    const above = board[i - 1]!.implied_value_usd;
+    const here = board[i]!.implied_value_usd;
+    if (here > above) return `rank ${i + 1} (${board[i]!.slug}) implies $${here} above rank ${i} (${board[i - 1]!.slug}) at $${above}`;
+  }
+
+  // A board whose values are all one number is a list, not a ranking.
+  const distinct = new Set(board.map((r) => r.implied_value_usd));
+  if (board.length >= 2 && distinct.size === 1) {
+    return `all ${board.length} rows share the same implied value ($${board[0]!.implied_value_usd}): a board that ranks nothing by value is not a ranking`;
+  }
+
+  // Each row's farm plan: 3 to 12 steps, every one a usable length.
+  for (const r of board) {
+    if (r.farm_steps.length < 3 || r.farm_steps.length > 12) {
+      return `${r.slug} has ${r.farm_steps.length} farm steps: the gate wants 3 to 12`;
+    }
+    for (const [i, s] of r.farm_steps.entries()) {
+      if (s.length < 20 || s.length > 600) return `${r.slug} farm step ${i + 1} is ${s.length} characters: the gate wants 20 to 600`;
+    }
   }
   return null;
 }
