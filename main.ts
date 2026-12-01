@@ -17,6 +17,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSyn
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { boardIssue, buildRadar, dataScript, parseSnapshot, type RadarData } from './lib/model.ts';
+import { sensitivity, sensitivityMarkdown } from './lib/sensitivity.ts';
 import { buildDossier } from './vendor/makefun-board.ts';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
@@ -148,7 +149,11 @@ function modelNote(radar: RadarData): string {
 }
 
 copyFiles(join(here, 'dashboard'), join(out, 'dashboard'));
-writeFileSync(join(out, 'dashboard', 'model.md'), modelNote(radar));
+
+// The model note says what the model measures; lib/sensitivity.ts asks it the ruder questions — does the
+// ranking survive a dropped feature, another penalty, another resample — and its report goes in after.
+const sensitivityReport = sensitivity(snapshot, board);
+writeFileSync(join(out, 'dashboard', 'model.md'), `${modelNote(radar)}\n${sensitivityMarkdown(sensitivityReport)}`);
 const shots = copyFiles(join(here, 'screenshots'), join(out, 'screenshots'));
 if (shots.length < 3) {
   process.stderr.write(`token radar: screenshots/ holds ${shots.length} image${shots.length === 1 ? '' : 's'}: hand in 3, the board, a detail view and a filtered view\n`);
@@ -165,6 +170,7 @@ for (const name of shots) {
 writeFileSync(join(out, 'dossier.json'), buildDossier(out, { text_max_bytes: TEXT_MAX_BYTES, screenshots: SCREENSHOT_CAPS, dashboard: { max_files: 400, max_bytes: 4_194_304 } }));
 
 process.stdout.write(
-  `token radar: ${snapshot.protocols.length} protocols, ${snapshot.watchlist.length} on the watchlist, ${board.length} rows scored (${radar.early_size} early, ${radar.live_size} live set aside)\n` +
+  `token radar: sensitivity: bootstrap AUC ${sensitivityReport.bootstrap.mean.toFixed(3)} (${sensitivityReport.bootstrap.p05.toFixed(3)}-${sensitivityReport.bootstrap.p95.toFixed(3)}), ${sensitivityReport.fragility.counts.stable} stable, ${sensitivityReport.fragility.counts.contested} contested and ${sensitivityReport.fragility.counts.fragile} fragile rows\n` +
+    `token radar: ${snapshot.protocols.length} protocols, ${snapshot.watchlist.length} on the watchlist, ${board.length} rows scored (${radar.early_size} early, ${radar.live_size} live set aside)\n` +
     `token radar: wrote ${join(out, 'board.json')}, ${join(out, 'data.js')}, ${join(out, 'dashboard')}, ${join(out, 'screenshots')} (${shots.length} images) and ${join(out, 'dossier.json')} (${radar.validation.folds.length} held-out folds, best AUC ${Math.max(...radar.validation.folds.map((f) => f.auc)).toFixed(3)})\n`,
 );
