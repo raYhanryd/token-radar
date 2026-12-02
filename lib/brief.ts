@@ -598,19 +598,25 @@ export function brief(snapshot: Snapshot, board: BoardRow[], radar: RadarData, s
   return briefMarkdown(buildBrief({ snapshot, board, radar, sensitivity: sens }));
 }
 
-/** The one line a run prints about its brief, read back off the document it just wrote. */
-export function briefSummary(markdown: string): string {
-  let sections = 0;
-  let words = 0;
+/**
+ * One line for stdout: the brief's own headline, read back out of the document it heads. It takes
+ * only the markdown, so a caller that has just written the file prints what the file says without
+ * building the brief a second time.
+ */
+export function briefHeadline(markdown: string): string {
+  let asOf = '';
+  let headline = '';
   for (const line of markdown.split('\n')) {
-    if (line.startsWith('## ')) {
-      sections += 1;
-      continue;
+    if (headline === '' && line.startsWith('> ')) headline = line.slice(2).trim();
+    if (asOf === '') {
+      const marker = ', snapshot ';
+      const at = line.startsWith('# ') ? line.lastIndexOf(marker) : -1;
+      if (at >= 0) asOf = line.slice(at + marker.length).trim();
     }
-    if (line.startsWith('# ') || line.startsWith('|') || line.startsWith('---')) continue;
-    for (const word of line.split(/\s+/)) if (word.length > 0) words += 1;
   }
-  return `token radar: brief: ${sections} sections, ${words} words, written to brief.md`;
+  const lead = asOf === '' ? 'token radar brief' : `token radar brief, snapshot ${asOf}`;
+  if (headline === '') return `${lead}: the document carries no headline`;
+  return `${lead}: ${headline}`;
 }
 
 // ---------------------------------------------------------------- run it

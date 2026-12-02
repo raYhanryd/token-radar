@@ -18,7 +18,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { boardIssue, buildRadar, dataScript, parseSnapshot, type RadarData } from './lib/model.ts';
 import { sensitivity, sensitivityMarkdown } from './lib/sensitivity.ts';
-import { brief, briefSummary } from './lib/brief.ts';
+import { brief, briefHeadline } from './lib/brief.ts';
 import { buildDossier } from './vendor/makefun-board.ts';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
@@ -177,7 +177,7 @@ for (const name of shots) {
 writeFileSync(join(out, 'dossier.json'), buildDossier(out, { text_max_bytes: TEXT_MAX_BYTES, screenshots: SCREENSHOT_CAPS, dashboard: { max_files: 400, max_bytes: 4_194_304 } }));
 
 process.stdout.write(
-  `${briefSummary(briefText)}\n` +
+  `${briefHeadline(briefText)}\n` +
     `token radar: sensitivity: bootstrap AUC ${sensitivityReport.bootstrap.mean.toFixed(3)} (${sensitivityReport.bootstrap.p05.toFixed(3)}-${sensitivityReport.bootstrap.p95.toFixed(3)}), ${sensitivityReport.fragility.counts.stable} stable, ${sensitivityReport.fragility.counts.contested} contested and ${sensitivityReport.fragility.counts.fragile} fragile rows\n` +
     `token radar: ${snapshot.protocols.length} protocols, ${snapshot.watchlist.length} on the watchlist, ${board.length} rows scored (${radar.early_size} early, ${radar.live_size} live set aside)\n` +
     `token radar: wrote ${join(out, 'board.json')}, ${join(out, 'data.js')}, ${join(out, 'dashboard')} with model.md and brief.md, ${join(out, 'screenshots')} (${shots.length} images) and ${join(out, 'dossier.json')} (${radar.validation.folds.length} held-out folds, best AUC ${Math.max(...radar.validation.folds.map((f) => f.auc)).toFixed(3)})\n`,
