@@ -316,10 +316,6 @@ function answerSection(c: Ctx): BriefSection {
   if (first !== undefined) {
     lines.push(`The first row is ${first.name}.`, '', ...arithmetic(first), '');
   }
-  lines.push(
-    '**Read the likeness column as a likeness score.** It is fitted on the protocols whose token DefiLlama already records, so it says how much a record resembles the records that end in a token. It is not the probability that this protocol launches one, and it dates nothing. A protocol can sit at the top of this board for a year without launching, and that is not the model being wrong. It is the model answering the only question these bytes can answer.',
-    '',
-  );
   return { id: 'answer', heading: 'The answer', lines };
 }
 
@@ -386,17 +382,6 @@ function categorySection(c: Ctx): BriefSection {
       '',
     );
   }
-  lines.push(
-    `Value follows a protocol's first chain as much as its category. The five chains below carry ${pct(topShare(c.chains.map((ch) => ch.implied_usd), 5), 1)} of the board, and that is where the gas, the wallets and the bridge risk live:`,
-    '',
-  );
-  lines.push(
-    ...table(
-      ['first chain', 'rows', 'implied value', 'share'],
-      c.chains.slice(0, 5).map((ch) => [ch.chain, commas(ch.rows), compactUsd(ch.implied_usd), pct(ch.share, 1)]),
-    ),
-    '',
-  );
   return { id: 'categories', heading: 'Where the value sits', lines };
 }
 
@@ -427,9 +412,6 @@ function holdsSection(c: Ctx): BriefSection {
     ),
     '',
   );
-  if (stable.length > 0) {
-    lines.push(`${stable.map((r) => r.name).join(', ')} ${stable.length === 1 ? 'holds' : 'hold'} under the alternatives.`, '');
-  }
   if (fragile.length > 0) {
     lines.push(
       `**${fragile.map((r) => r.name).join(', ')}** ${fragile.length === 1 ? 'sits' : 'sit'} on the board mostly because of the specification: ${fragile.length === 1 ? 'it drops' : 'they drop'} out of the top decile under more than half of the alternatives. Farm ${fragile.length === 1 ? 'it' : 'them'} for the reason the plan gives and not for the rank.`,

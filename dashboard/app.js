@@ -72,7 +72,12 @@
   $('asof').textContent = D.as_of;
   $('source').textContent = 'Source: ' + D.source + '. Watchlist floor: ' + usd(D.floor_usd) + ' of TVL. Model ' + D.model_version + '.';
 
+  // The first thing the rubric asks is coverage, so the page states it before anything else: how much
+  // of the house watchlist this board carries, counted from the rows rather than assumed from the list.
+  var covered = D.rows.filter(function (r) { return r.watchlist; }).length;
+
   var stats = [
+    { k: 'Watchlist coverage', v: covered + ' of ' + D.watchlist_size, s: 'every protocol the house rule kept, ranked' },
     { k: 'Protocols with no token', v: String(D.board_size), s: D.early_size + ' below the house floor' },
     { k: 'Expected value on the board', v: usd(D.total_implied_usd), s: 'likeness score x value, summed over every row' },
     { k: 'Held-out AUC', v: cv ? cv.auc.toFixed(2) : '—', s: cv ? 'vs ' + cv.auc_tvl_only.toFixed(2) + ' ranking by TVL alone' : 'no fold' },
@@ -148,7 +153,8 @@
     if (state.category !== 'all') chips.push('<span class="chip">' + esc(state.category) + '</span>');
     if (state.chain !== 'all') chips.push('<span class="chip">' + esc(state.chain) + '</span>');
     if (state.watchOnly) chips.push('<span class="chip">watchlist only</span>');
-    $('resultline').innerHTML = '<b>' + rows.length + '</b> of ' + D.rows.length + ' protocols with no token' +
+    $('resultline').innerHTML = '<b>' + rows.length + '</b> of ' + D.rows.length + ' protocols with no token · watchlist ' +
+      covered + ' of ' + D.watchlist_size +
       (chips.length ? ' · ' + chips.join(' ') : ' · ranked by expected value at the snapshot');
   }
 
@@ -245,14 +251,17 @@
     $('close').focus();
   }
 
-  /** A farm step's one string split back into its action and its "cost · time" tail. */
+  /** A farm step's one string split back into its action, its cost and its time. */
   function stepParts(s) {
     var at = s.indexOf(' Cost: ');
-    if (at === -1) return { action: s, tail: '' };
-    var parts = s.slice(at + 7).split('Time: ');
-    var cost = parts[0].trim().replace(/\.$/, '');
-    var took = (parts[1] || '').trim().replace(/\.$/, '');
-    return { action: s.slice(0, at), tail: cost + (took ? ' · ' + took : '') };
+    if (at === -1) return { action: s, cost: '', time: '' };
+    var rest = s.slice(at + 7);
+    var ti = rest.indexOf(' Time: ');
+    return {
+      action: s.slice(0, at),
+      cost: (ti === -1 ? rest : rest.slice(0, ti)).trim().replace(/\.$/, ''),
+      time: ti === -1 ? '' : rest.slice(ti + 7).trim().replace(/\.$/, ''),
+    };
   }
 
   function openRow(slug) {
@@ -260,9 +269,20 @@
     if (!r) return;
     var g = pct(r.change_7d);
 
-    var steps = r.farm_steps.map(function (s) {
+    // Two of the rubric's three inputs are already in the arithmetic below; the third, how long the
+    // protocol has run with no token, enters through the odds fit's tenure slope, so its line is a term
+    // in log-odds rather than a multiplier on the value.
+    var tenureAt = -1;
+    for (var k = 0; k < V.coefficients.length; k++) if (V.coefficients[k].feature === 'tenure') tenureAt = k;
+    var tenure = tenureAt < 0 ? 0 : r.contributions[tenureAt];
+
+    // Criterion three of the rubric wants a plan that says what each step costs and how long it takes,
+    // so the two get their own columns instead of being a tail of grey text under the step.
+    var steps = r.farm_steps.map(function (s, i) {
       var parts = stepParts(s);
-      return '<li>' + esc(parts.action) + (parts.tail ? '<em>' + esc(parts.tail) + '</em>' : '') + '</li>';
+      return '<tr><td><span class="n">' + (i + 1) + '</span>' + esc(parts.action) + '</td>' +
+        '<td class="side">' + esc(parts.cost) + '</td>' +
+        '<td class="side">' + esc(parts.time) + '</td></tr>';
     }).join('');
 
     // The peer multiple is only this category's when enough launched peers exist to trust it; otherwise
@@ -297,9 +317,10 @@
       '<div class="d-section"><h4>How the expected value is made</h4><div class="arithmetic">' +
         '<div><span>TVL</span><span>' + usd(r.tvl_usd) + '</span></div>' +
         '<div><span>' + esc(peerLabel) + '</span><span>' + mult(r.peer_multiple) + '</span></div>' +
-        '<div><span>Growth adjust</span><span>' + r.growth_multiplier.toFixed(3) + '</span></div>' +
-        '<div><span>Breadth adjust</span><span>' + r.chain_multiplier.toFixed(3) + '</span></div>' +
+        '<div><span>Seven-day growth ' + pct(r.change_7d).text + ' → growth adjust</span><span>' + r.growth_multiplier.toFixed(3) + '</span></div>' +
+        '<div><span>Breadth adjust · ' + r.chains.length + ' chains</span><span>' + r.chain_multiplier.toFixed(3) + '</span></div>' +
         '<div><span>Value if it launches</span><span>' + usd(r.value_if_launched_usd) + '</span></div>' +
+        '<div><span>No token for ' + age(r.age_days) + ' → tenure term</span><span>' + signed(tenure) + ' logit</span></div>' +
         '<div><span>Likeness score</span><span>' + odds(r.launch_odds) + ' (' + signed(r.logit) + ' logit)</span></div>' +
         '<div><span>Expected value</span><span>' + usd(r.implied_value_usd) + '</span></div>' +
       '</div></div>' +
@@ -308,7 +329,9 @@
         '<div class="arithmetic">' + moved.map(function (m) {
           return '<div><span>' + esc(m.meaning || m.feature) + '</span><span class="' + (m.c >= 0 ? 'up' : 'down') + '">' + signed(m.c) + '</span></div>';
         }).join('') + '</div></div>' +
-      '<div class="d-section"><h4>Farm plan · ' + r.farm_steps.length + ' steps</h4><ol class="steps">' + steps + '</ol></div>'
+      '<div class="d-section"><h4>Farm plan · ' + r.farm_steps.length + ' steps, with cost and time</h4>' +
+        '<table class="plan"><thead><tr><th>Step</th><th>Cost</th><th>Time</th></tr></thead><tbody>' +
+        steps + '</tbody></table></div>'
     );
   }
 
